@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лабиринт — меню</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#171f30; --panel2:#1e2940; --line:#2b3a58;
+    --text:#eaf1ff; --muted:#8fa3c4; --accent:#ffd166; --accent2:#06d6a0;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 70% -10%, #1c2a45 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:"PT Sans", Arial, sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    -webkit-user-select:none; user-select:none;
+  }
+  .screen{width:min(760px, 96vw)}
+  .hidden{display:none !important}
+  button{font-family:inherit; cursor:pointer; border:none; border-radius:12px; color:var(--text)}
+  button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+
+  /* ---------- МЕНЮ ---------- */
+  .menu{padding:22px 0 30px; text-align:center}
+  .title{font-size:clamp(34px,7vw,52px); letter-spacing:.06em; color:var(--accent);
+    text-shadow:0 3px 0 #7a5200, 0 8px 24px rgba(0,0,0,.5)}
+  .subtitle{color:var(--muted); margin:6px 0 24px; font-size:16px}
+  .label{display:block; text-align:left; margin:20px 0 10px; color:var(--muted);
+    font-size:13px; letter-spacing:.14em; text-transform:uppercase}
+  .diff-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px}
+  .diff{
+    background:var(--panel); border:2px solid var(--line); padding:12px 8px;
+    transition:transform .15s, border-color .15s, background .15s;
+  }
+  .diff:hover{transform:translateY(-2px); border-color:#3d5580}
+  .diff.sel{border-color:var(--accent); background:var(--panel2)}
+  .diff .name{font-size:17px; font-weight:bold}
+  .diff .size{color:var(--muted); font-size:13px; margin-top:3px}
+  .diff .best{color:var(--accent2); font-size:13px; margin-top:3px}
+
+  .skins{display:grid; grid-template-columns:repeat(6,1fr); gap:10px}
+  .skin{
+    background:var(--panel); border:2px solid var(--line); border-radius:14px;
+    padding:10px 4px 8px; transition:transform .15s, border-color .15s, background .15s;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .skin:hover{transform:translateY(-2px); border-color:#3d5580}
+  .skin.sel{border-color:var(--accent); background:var(--panel2)}
+  .skin .face{font-size:34px; line-height:1; filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+  .skin .skin-name{font-size:13px; color:var(--muted)}
+  .skin.sel .skin-name{color:var(--text)}
+
+  .play{
+    margin-top:26px; width:100%; padding:16px; font-size:20px; font-weight:bold;
+    background:linear-gradient(180deg,#ffd166,#f4a637); color:#402d00;
+    box-shadow:0 4px 0 #a86a10, 0 10px 24px rgba(0,0,0,.4);
+    transition:transform .12s, box-shadow .12s;
+  }
+  .play:hover{transform:translateY(-2px)}
+  .play:active{transform:translateY(2px); box-shadow:0 2px 0 #a86a10}
+  .hint-row{margin-top:14px; color:var(--muted); font-size:14px}
+
+  /* ---------- ИГРА ---------- */
+  .topbar{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap}
+  .chip{background:var(--panel); border:2px solid var(--line); padding:8px 12px;
+    border-radius:10px; font-size:14px; white-space:nowrap}
+  .chip b{color:var(--accent)}
+  .topbar .spacer{flex:1}
+  .btn{background:var(--panel); border:2px solid var(--line); padding:8px 12px; font-size:14px;
+    transition:border-color .15s, background .15s}
+  .btn:hover{border-color:#3d5580; background:var(--panel2)}
+  .btn.on{border-color:var(--accent2); color:var(--accent2)}
+  .btn.small{padding:8px 10px; font-size:16px}
+
+  #wrap{position:relative}
+  canvas{display:block; width:100%; border-radius:14px; border:2px solid var(--line);
+    background:#0a0f1a; touch-action:none}
+
+  .overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:14px; background:rgba(8,12,20,.82); border-radius:14px;
+    text-align:center; padding:20px;
+  }
+  .overlay h2{font-size:clamp(28px,5vw,40px); color:var(--accent)}
+  .overlay p{color:var(--muted); font-size:16px; line-height:1.5}
+  .overlay .row{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+  .overlay button{padding:12px 20px; font-size:16px}
+  .overlay .primary{background:linear-gradient(180deg,#ffd166,#f4a637); color:#402d00; font-weight:bold}
+  .overlay .ghost{background:var(--panel); border:2px solid var(--line)}
+
+  .dpad{display:none; margin-top:12px; grid-template-columns:repeat(3,56px); gap:8px;
+    justify-content:center}
+  .dpad button{height:48px; background:var(--panel); border:2px solid var(--line); font-size:20px}
+  .dpad button:active{background:var(--panel2); border-color:var(--accent)}
+  @media (pointer:coarse){ .dpad{display:grid} }
+  @media (max-width:560px){
+    .diff-grid{grid-template-columns:repeat(2,1fr)}
+    .skins{grid-template-columns:repeat(3,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН МЕНЮ -->
+<section id="menu" class="screen menu">
+  <h1 class="title">ЛАБИРИНТ</h1>
+  <p class="subtitle">Выберите сложность и героя — и в путь</p>
+
+  <span class="label">Сложность</span>
+  <div class="diff-grid" id="diffGrid"></div>
+
+  <span class="label">Скин героя</span>
+  <div class="skins" id="skinGrid"></div>
+
+  <button class="play" id="startBtn">НАЧАТЬ ИГРУ</button>
+  <p class="hint-row">Управление: стрелки или WASD · на телефоне — свайпы и кнопки</p>
+</section>
+
+<!-- ЭКРАН ИГРЫ -->
+<section id="game" class="screen hidden">
+  <div class="topbar">
+    <div class="chip">Уровень <b id="lvlNum">1</b></div>
+    <div class="chip">Шаги <b id="stepNum">0</b></div>
+    <div class="chip">Время <b id="timeNum">0:00</b></div>
+    <div class="spacer"></div>
+    <button class="btn" id="hintBtn">💡 Подсказка</button>
+    <button class="btn on" id="fogBtn" title="Переключить туман войны">🌙 Туман</button>
+    <button class="btn small" id="menuBtn" title="В меню">☰</button>
+  </div>
+
+  <div id="wrap">
+    <canvas id="cv"></canvas>
+    <div id="winOverlay" class="overlay hidden">
+      <h2>Выход найден!</h2>
+      <p id="winStats"></p>
+      <div class="row">
+        <button class="primary" id="nextBtn">Следующий лабиринт</button>
+        <button class="ghost" id="toMenuBtn">В меню</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dpad">
+    <span></span><button data-d="up">↑</button><span></span>
+    <button data-d="left">←</button><button data-d="down">↓</button><button data-d="right">→</button>
+  </div>
+</section>
+
+<script>
+"use strict";
+/* ---------- данные ---------- */
+const DIFFS = [
+  { id:"easy",   name:"Легкий",    cols:13, rows:9  },
+  { id:"medium", name:"Средний",   cols:21, rows:15 },
+  { id:"hard",   name:"Сложный",   cols:31, rows:21 },
+  { id:"insane", name:"Эксперт",   cols:41, rows:27 }
+];
+const SKINS = [
+  { id:"hedgehog", name:"Ёжик",    trail:"#ffd166", body:"#c98a4b" },
+  { id:"fox",      name:"Лиса",    trail:"#ff8f5e", body:"#f77f3f" },
+  { id:"frog",     name:"Жаба",    trail:"#06d6a0", body:"#3ecf7a" },
+  { id:"robot",    name:"Робот",   trail:"#7cc6ff", body:"#9fb6cf" },
+  { id:"ghost",    name:"Призрак", trail:"#e6e6fa", body:"#f2f2ff" },
+  { id:"panda",    name:"Панда",   trail:"#f5f5f5", body:"#ffffff" }
+];
+const DIFF_NAMES = {easy:"Легкий", medium:"Средний", hard:"Сложный", insane:"Эксперт"};
+
+let selDiff = localStorage.getItem("labDiff") || "easy";
+if (!DIFF_NAMES[selDiff]) selDiff = "easy";
+let selSkin = localStorage.getItem("labSkin") || "cat";
+if (!SKINS.some(s => s.id === selSkin)) selSkin = "hedgehog";
+
+/* ---------- меню ---------- */
+function bestKey(id){ return "labBest_" + id; }
+function bestText(id){
+  const v = localStorage.getItem(bestKey(id));
+  return v ? "рекорд " + fmtTime(+v) : "рекорда нет";
+}
+function fmtTime(sec){
+  const m = Math.floor(sec/60), s = sec % 60;
+  return m + ":" + String(s).padStart(2,"0");
+}
+
+const diffGrid = document.getElementById("diffGrid");
+DIFFS.forEach(d => {
+  const b = document.createElement("button");
+  b.className = "diff" + (d.id === selDiff ? " sel" : "");
+  b.id = "diff_" + d.id;
+  const n = document.createElement("div"); n.className = "name"; n.textContent = d.name;
+  const sz = document.createElement("div"); sz.className = "size";
+  sz.textContent = d.cols + "×" + d.rows;
+  const bs = document.createElement("div"); bs.className = "best"; bs.textContent = bestText(d.id);
+  b.append(n, sz, bs);
+  b.addEventListener("click", () => {
+    selDiff = d.id;
+    localStorage.setItem("labDiff", selDiff);
+    diffGrid.querySelectorAll(".diff").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel");
+  });
+  diffGrid.appendChild(b);
+});
+
+const skinGrid = document.getElementById("skinGrid");
+SKINS.forEach(s => {
+  const b = document.createElement("button");
+  b.className = "skin" + (s.id === selSkin ? " sel" : "");
+  b.id = "skin_" + s.id;
+  const f = document.createElement("canvas");
+  f.width = 56; f.height = 56;
+  f.style.width = "56px"; f.style.height = "56px";
+  drawPlayer(f.getContext("2d"), s, 28, 30, 36, true);
+  const nm = document.createElement("div"); nm.className = "skin-name"; nm.textContent = s.name;
+  b.append(f, nm);
+  b.addEventListener("click", () => {
+    selSkin = s.id;
+    localStorage.setItem("labSkin", selSkin);
+    skinGrid.querySelectorAll(".skin").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel");
+  });
+  skinGrid.appendChild(b);
+});
+
+const menuEl = document.getElementById("menu");
+const gameEl = document.getElementById("game");
+document.getElementById("startBtn").addEventListener("click", () => {
+  menuEl.classList.add("hidden");
+  gameEl.classList.remove("hidden");
+  startGame(true);
+});
+document.getElementById("menuBtn").addEventListener("click", () => {
+  stopTimer();
+  gameEl.classList.add("hidden");
+  menuEl.classList.remove("hidden");
+  diffGrid.querySelectorAll(".diff").forEach(x => x.classList.remove("sel"));
+  const cur = document.getElementById("diff_" + selDiff);
+  if (cur) cur.classList.add("sel");
+  DIFFS.forEach(d => {
+    const bs = document.querySelector("#diff_" + d.id + " .best");
+    if (bs) bs.textContent = bestText(d.id);
+  });
+  document.getElementById("winOverlay").classList.add("hidden");
+});
+
+/* ---------- игра ---------- */
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const lvlNum = document.getElementById("lvlNum");
+const stepNum = document.getElementById("stepNum");
+const timeNum = document.getElementById("timeNum");
+const winOverlay = document.getElementById("winOverlay");
+const winStats = document.getElementById("winStats");
+
+let maze = null, level = 1, steps = 0, seconds = 0, timerId = null, playing = false;
+let fog = localStorage.getItem("labFog") !== "0";
+const fogBtn = document.getElementById("fogBtn");
+fogBtn.classList.toggle("on", fog);
+fogBtn.textContent = fog ? "🌙 Туман" : "☀️ Без тумана";
+fogBtn.addEventListener("click", () => {
+  fog = !fog;
+  localStorage.setItem("labFog", fog ? "1" : "0");
+  fogBtn.classList.toggle("on", fog);
+  fogBtn.textContent = fog ? "🌙 Туман" : "☀️ Без тумана";
+  draw();
+});
+document.getElementById("hintBtn").addEventListener("click", () => {
+  if (!maze) return;
+  maze.hintUntil = performance.now() + 3000;
+  draw();
+});
+
+function stopTimer(){ if (timerId) { clearInterval(timerId); timerId = null; } }
+function startTimer(){
+  stopTimer();
+  timerId = setInterval(() => {
+    seconds++;
+    timeNum.textContent = fmtTime(seconds);
+  }, 1000);
+}
+
+function generate(cols, rows){
+  const w = cols, h = rows;
+  const cell = new Array(w * h);
+  for (let i = 0; i < w*h; i++) cell[i] = { r:false, b:false, seen:false };
+  const at = (x,y) => cell[y*w + x];
+  const visited = new Uint8Array(w*h);
+  const stack = [[0,0]];
+  visited[0] = 1;
+  while (stack.length){
+    const [x,y] = stack[stack.length-1];
+    const nbs = [];
+    if (y>0 && !visited[(y-1)*w+x]) nbs.push([x,y-1,"t"]);
+    if (y<h-1 && !visited[(y+1)*w+x]) nbs.push([x,y+1,"b"]);
+    if (x>0 && !visited[y*w+x-1]) nbs.push([x-1,y,"l"]);
+    if (x<w-1 && !visited[y*w+x+1]) nbs.push([x+1,y,"r"]);
+    if (!nbs.length){ stack.pop(); continue; }
+    const [nx,ny,dir] = nbs[(Math.random()*nbs.length)|0];
+    if (dir==="t"){ at(nx,ny).b = true; }
+    else if (dir==="b"){ at(x,y).b = true; }
+    else if (dir==="l"){ at(nx,ny).r = true; }
+    else { at(x,y).r = true; }
+    visited[ny*w+nx] = 1;
+    stack.push([nx,ny]);
+  }
+  // BFS: самая далекая клетка от старта — выход
+  const dist = new Int32Array(w*h).fill(-1);
+  const q = [[0,0]]; dist[0] = 0;
+  let far = 0;
+  for (let qi = 0; qi < q.length; qi++){
+    const [x,y] = q[qi];
+    const d = dist[y*w+x];
+    if (d > dist[far]) far = y*w+x;
+    const c = cell[y*w+x];
+    if (c.r && x<w-1 && dist[y*w+x+1]<0){ dist[y*w+x+1]=d+1; q.push([x+1,y]); }
+    if (c.b && y<h-1 && dist[(y+1)*w+x]<0){ dist[(y+1)*w+x]=d+1; q.push([x,y+1]); }
+    if (x>0 && at(x-1,y).r && dist[y*w+x-1]<0){ dist[y*w+x-1]=d+1; q.push([x-1,y]); }
+    if (y>0 && at(x,y-1).b && dist[(y-1)*w+x]<0){ dist[(y-1)*w+x]=d+1; q.push([x,y-1]); }
+  }
+  const exit = { x: far % w, y: (far / w) | 0 };
+  return { w, h, cell, at, exit };
+}
+
+function shortestPath(mz, sx, sy, tx, ty){
+  const prev = new Int32Array(mz.w * mz.h).fill(-1);
+  const dist = new Int32Array(mz.w * mz.h).fill(-1);
+  const q = [[sx,sy]]; dist[sy*mz.w+sx] = 0;
+  let end = -1;
+  for (let qi = 0; qi < q.length && end < 0; qi++){
+    const [x,y] = q[qi];
+    const d = dist[y*mz.w+x];
+    if (x===tx && y===ty){ end = y*mz.w+x; break; }
+    const c = mz.cell[y*mz.w+x];
+    const tryGo = (nx,ny) => {
+      if (nx<0||ny<0||nx>=mz.w||ny>=mz.h) return;
+      if (dist[ny*mz.w+nx] >= 0) return;
+      dist[ny*mz.w+nx] = d+1; prev[ny*mz.w+nx] = y*mz.w+x; q.push([nx,ny]);
+    };
+    if (c.r && x<mz.w-1) tryGo(x+1,y);
+    if (c.b && y<mz.h-1) tryGo(x,y+1);
+    if (x>0 && mz.cell[y*mz.w+x-1].r) tryGo(x-1,y);
+    if (y>0 && mz.cell[(y-1)*mz.w+x].b) tryGo(x,y-1);
+  }
+  if (end < 0) return [];
+  const path = [];
+  let cur = end;
+  while (cur >= 0){ path.push([cur % mz.w, (cur / mz.w)|0]); cur = prev[cur]; }
+  return path.reverse();
+}
+
+function startGame(resetLevel){
+  if (resetLevel) level = 1;
+  const d = DIFFS.find(x => x.id === selDiff);
+  const sizeUp = Math.min(level - 1, 12);
+  maze = generate(d.cols + sizeUp*2, d.rows + sizeUp);
+  maze.px = 0; maze.py = 0;
+  maze.trail = [];
+  steps = 0; seconds = 0;
+  stepNum.textContent = "0";
+  timeNum.textContent = "0:00";
+  lvlNum.textContent = level;
+  winOverlay.classList.add("hidden");
+  playing = true;
+  resize();
+  startTimer();
+}
+
+function resize(){
+  const wrap = document.getElementById("wrap");
+  const maxW = Math.min(wrap.clientWidth || 700, 900);
+  const maxH = Math.max(320, Math.min(window.innerHeight * 0.66, 640));
+  const cell = Math.floor(Math.min(maxW / maze.w, maxH / maze.h));
+  cv.width = cell * maze.w;
+  cv.height = cell * maze.h;
+  draw();
+}
+window.addEventListener("resize", () => { if (maze && playing) resize(); });
+
+function tryMove(dx, dy){
+  if (!playing || !maze) return;
+  const c = maze.cell[maze.py*maze.w + maze.px];
+  if (dx === 1 && (maze.px >= maze.w-1 || !c.r)) return;
+  if (dx === -1 && (maze.px <= 0 || !maze.cell[maze.py*maze.w + maze.px-1].r)) return;
+  if (dy === 1 && (maze.py >= maze.h-1 || !c.b)) return;
+  if (dy === -1 && (maze.py <= 0 || !maze.cell[(maze.py-1)*maze.w + maze.px].b)) return;
+  maze.px += dx; maze.py += dy;
+  steps++;
+  stepNum.textContent = String(steps);
+  maze.trail.push([maze.px, maze.py]);
+  if (maze.trail.length > 60) maze.trail.shift();
+  draw();
+  if (maze.px === maze.exit.x && maze.py === maze.exit.y) win();
+}
+
+function win(){
+  playing = false;
+  stopTimer();
+  const key = bestKey(selDiff);
+  let record = false;
+  const old = localStorage.getItem(key);
+  if (old === null || seconds < +old){ localStorage.setItem(key, String(seconds)); record = true; }
+  level++;
+  winStats.textContent = "Время: " + fmtTime(seconds) + " · шагов: " + steps +
+    (record ? " — новый рекорд!" : "") +
+    " · следующий лабиринт: " + DIFF_NAMES[selDiff] + " №" + level;
+  document.getElementById("nextBtn").textContent = "Следующий лабиринт №" + level;
+  winOverlay.classList.remove("hidden");
+}
+
+document.getElementById("nextBtn").addEventListener("click", () => startGame(false));
+document.getElementById("toMenuBtn").addEventListener("click", () => document.getElementById("menuBtn").click());
+
+/* ---------- отрисовка ---------- */
+function draw(){
+  if (!maze) return;
+  const cs = cv.width / maze.w;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const skin = SKINS.find(s => s.id === selSkin);
+  const exitP = shortestPath(maze, maze.px, maze.py, maze.exit.x, maze.exit.y);
+
+  // пол
+  ctx.fillStyle = "#0a0f1a";
+  ctx.fillRect(0,0,cv.width,cv.height);
+
+  // след
+  ctx.strokeStyle = skin.trail + "";
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = cs * 0.16;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  maze.trail.forEach(([tx,ty], i) => {
+    const x = (tx + .5) * cs, y = (ty + .5) * cs;
+    if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // выход
+  const ex = (maze.exit.x + .5) * cs, ey = (maze.exit.y + .5) * cs;
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
+  ctx.beginPath();
+  ctx.arc(ex, ey, cs * 0.34 + cs * 0.06 * pulse, 0, Math.PI*2);
+  ctx.fillStyle = "rgba(6,214,160,0.28)";
+  ctx.fill();
+  // флажок
+  const pw = cs * 0.08;
+  ctx.fillStyle = "#cbd7ea";
+  ctx.fillRect(ex - cs*0.02, ey - cs*0.32, pw, cs*0.62);
+  ctx.fillStyle = "#06d6a0";
+  ctx.beginPath();
+  ctx.moveTo(ex - cs*0.02 + pw, ey - cs*0.32);
+  ctx.lineTo(ex + cs*0.30, ey - cs*0.20);
+  ctx.lineTo(ex - cs*0.02 + pw, ey - cs*0.06);
+  ctx.closePath();
+  ctx.fill();
+
+  // подсказка
+  if (maze.hintUntil && performance.now() < maze.hintUntil){
+    const path = exitP;
+    if (path.length > 1){
+      ctx.save();
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = Math.max(3, cs*0.14);
+      ctx.setLineDash([cs*0.35, cs*0.3]);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      path.forEach(([hx,hy], i) => {
+        const hx2 = (hx+.5)*cs, hy2 = (hy+.5)*cs;
+        if (i === 0) ctx.moveTo(hx2, hy2); else ctx.lineTo(hx2, hy2);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // стены
+  ctx.strokeStyle = "#4d6ea8";
+  ctx.lineWidth = Math.max(2, cs*0.12);
+  ctx.beginPath();
+  for (let y = 0; y < maze.h; y++){
+    for (let x = 0; x < maze.w; x++){
+      const c = maze.cell[y*maze.w+x];
+      const X = x*cs, Y = y*cs;
+      if (!c.r){ ctx.moveTo(X+cs, Y); ctx.lineTo(X+cs, Y+cs); }   // правая
+      if (!c.b){ ctx.moveTo(X, Y+cs); ctx.lineTo(X+cs, Y+cs); }   // нижняя
+      if (y === maze.h-1){ ctx.moveTo(X, Y+cs); ctx.lineTo(X+cs, Y+cs); }
+      if (x === maze.w-1){ ctx.moveTo(X+cs, Y); ctx.lineTo(X+cs, Y+cs); }
+    }
+  }
+  ctx.stroke();
+
+  // туман войны
+  if (fog){
+    ctx.fillStyle = "rgba(6,9,16,0.88)";
+    const R = 2.2;
+    for (let y = 0; y < maze.h; y++){
+      for (let x = 0; x < maze.w; x++){
+        const dd = Math.max(Math.abs(x-maze.px), Math.abs(y-maze.py));
+        if (dd > R) ctx.fillRect(x*cs, y*cs, cs+1, cs+1);
+      }
+    }
+  }
+
+  // герой
+  const px = (maze.px+.5)*cs, py = (maze.py+.5)*cs;
+  drawPlayer(ctx, skin, px, py, cs*0.8, false);
+}
+
+/* ---------- рисованные персонажи ---------- */
+function drawPlayer(g, skin, x, y, size, preview){
+  const r = size/2;
+  g.save();
+  g.translate(x, y);
+  // тень
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.beginPath();
+  g.ellipse(0, r*0.85, r*0.7, r*0.25, 0, 0, Math.PI*2);
+  g.fill();
+  const b = skin.body;
+  if (skin.id === "hedgehog"){
+    g.fillStyle = "#8a5a2b";
+    g.beginPath();
+    for (let i = 0; i < 12; i++){
+      const a = -Math.PI + i*(Math.PI/11);
+      const sx = Math.cos(a)*r*1.05, sy = -r*0.15 + Math.sin(a)*r*0.9;
+      if (i === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
+    }
+    for (let i = 11; i >= 0; i--){
+      const a = -Math.PI + i*(Math.PI/11);
+      g.lineTo(Math.cos(a)*r*0.8, -r*0.15 + Math.sin(a)*r*0.68);
+    }
+    g.closePath(); g.fill();
+    g.fillStyle = b;
+    g.beginPath(); g.arc(0, r*0.3, r*0.62, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#2b1d10";
+    g.beginPath(); g.arc(-r*0.25, r*0.22, r*0.09, 0, Math.PI*2);
+    g.arc(r*0.25, r*0.22, r*0.09, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(0, r*0.5, r*0.08, 0, Math.PI*2); g.fill();
+  } else if (skin.id === "fox"){
+    g.fillStyle = b;
+    g.beginPath(); g.arc(0, r*0.1, r*0.72, 0, Math.PI*2); g.fill();
+    g.beginPath();
+    g.moveTo(-r*0.55, -r*0.35); g.lineTo(-r*0.7, -r*1.0); g.lineTo(-r*0.1, -r*0.55);
+    g.moveTo(r*0.55, -r*0.35); g.lineTo(r*0.7, -r*1.0); g.lineTo(r*0.1, -r*0.55);
+    g.fill();
+    g.fillStyle = "#fff3e6";
+    g.beginPath(); g.arc(0, r*0.3, r*0.42, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#2b1d10";
+    g.beginPath(); g.arc(-r*0.28, r*0.02, r*0.1, 0, Math.PI*2);
+    g.arc(r*0.28, r*0.02, r*0.1, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.moveTo(0, r*0.32); g.lineTo(-r*0.14, r*0.5); g.lineTo(r*0.14, r*0.5); g.closePath(); g.fill();
+  } else if (skin.id === "frog"){
+    g.fillStyle = b;
+    g.beginPath(); g.arc(0, r*0.15, r*0.78, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(-r*0.4, -r*0.55, r*0.3, 0, Math.PI*2);
+    g.arc(r*0.4, -r*0.55, r*0.3, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#fff";
+    g.beginPath(); g.arc(-r*0.4, -r*0.55, r*0.18, 0, Math.PI*2);
+    g.arc(r*0.4, -r*0.55, r*0.18, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#123020";
+    g.beginPath(); g.arc(-r*0.4, -r*0.55, r*0.09, 0, Math.PI*2);
+    g.arc(r*0.4, -r*0.55, r*0.09, 0, Math.PI*2); g.fill();
+    g.strokeStyle = "#1c5c38"; g.lineWidth = r*0.09;
+    g.beginPath(); g.arc(0, r*0.35, r*0.3, 0.15*Math.PI, 0.85*Math.PI); g.stroke();
+  } else if (skin.id === "robot"){
+    g.strokeStyle = b; g.lineWidth = r*0.1;
+    g.beginPath(); g.moveTo(0, -r*0.55); g.lineTo(0, -r*0.95); g.stroke();
+    g.fillStyle = "#ffd166";
+    g.beginPath(); g.arc(0, -r*1.0, r*0.14, 0, Math.PI*2); g.fill();
+    g.fillStyle = b;
+    g.beginPath();
+    g.roundRect(-r*0.75, -r*0.6, r*1.5, r*1.35, r*0.28);
+    g.fill();
+    g.fillStyle = "#0e1420";
+    g.beginPath();
+    g.roundRect(-r*0.45, -r*0.35, r*0.9, r*0.55, r*0.16);
+    g.fill();
+    g.fillStyle = "#7cf7d0";
+    g.beginPath(); g.arc(-r*0.18, -r*0.08, r*0.09, 0, Math.PI*2);
+    g.arc(r*0.18, -r*0.08, r*0.09, 0, Math.PI*2); g.fill();
+    g.strokeStyle = "#0e1420"; g.lineWidth = r*0.08;
+    g.beginPath(); g.moveTo(-r*0.25, r*0.42); g.lineTo(r*0.25, r*0.42); g.stroke();
+  } else if (skin.id === "ghost"){
+    g.fillStyle = b;
+    g.beginPath();
+    g.arc(0, -r*0.1, r*0.72, Math.PI, 0);
+    const wob = preview ? r*0.14 : r*0.1;
+    g.lineTo(r*0.72, r*0.55 - wob);
+    g.lineTo(r*0.36, r*0.62);
+    g.lineTo(0, r*0.55 - wob);
+    g.lineTo(-r*0.36, r*0.62);
+    g.lineTo(-r*0.72, r*0.55 - wob);
+    g.closePath(); g.fill();
+    g.fillStyle = "#20243a";
+    g.beginPath(); g.arc(-r*0.26, -r*0.12, r*0.11, 0, Math.PI*2);
+    g.arc(r*0.26, -r*0.12, r*0.11, 0, Math.PI*2); g.fill();
+  } else { // panda
+    g.fillStyle = "#20243a";
+    g.beginPath(); g.arc(-r*0.5, -r*0.55, r*0.3, 0, Math.PI*2);
+    g.arc(r*0.5, -r*0.55, r*0.3, 0, Math.PI*2); g.fill();
+    g.fillStyle = b;
+    g.beginPath(); g.arc(0, r*0.1, r*0.75, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#20243a";
+    g.beginPath(); g.ellipse(-r*0.3, -r*0.1, r*0.24, r*0.3, -0.4, 0, Math.PI*2);
+    g.ellipse(r*0.3, -r*0.1, r*0.24, r*0.3, 0.4, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(0, r*0.42, r*0.2, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#fff";
+    g.beginPath(); g.arc(-r*0.3, -r*0.08, r*0.09, 0, Math.PI*2);
+    g.arc(r*0.3, -r*0.08, r*0.09, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#20243a";
+    g.beginPath(); g.arc(-r*0.3, -r*0.06, r*0.05, 0, Math.PI*2);
+    g.arc(r*0.3, -r*0.06, r*0.05, 0, Math.PI*2); g.fill();
+  }
+  g.restore();
+}
+
+/* ---------- управление ---------- */
+const KEYMAP = {
+  ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right",
+  KeyW:"up", KeyS:"down", KeyA:"left", KeyD:"right",
+  KeyC:"up", KeyY:"down", KeyF:"left", KeyV:"right"
+};
+document.addEventListener("keydown", e => {
+  if (gameEl.classList.contains("hidden")) return;
+  const d = KEYMAP[e.code];
+  if (!d) return;
+  e.preventDefault();
+  if (d === "up") tryMove(0,-1);
+  else if (d === "down") tryMove(0,1);
+  else if (d === "left") tryMove(-1,0);
+  else tryMove(1,0);
+});
+
+document.querySelectorAll(".dpad button").forEach(b => {
+  b.addEventListener("click", () => {
+    const d = b.dataset.d;
+    if (d === "up") tryMove(0,-1);
+    else if (d === "down") tryMove(0,1);
+    else if (d === "left") tryMove(-1,0);
+    else tryMove(1,0);
+  });
+});
+
+let touchStart = null;
+cv.addEventListener("pointerdown", e => { touchStart = [e.clientX, e.clientY]; });
+cv.addEventListener("pointerup", e => {
+  if (!touchStart) return;
+  const dx = e.clientX - touchStart[0], dy = e.clientY - touchStart[1];
+  touchStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) tryMove(dx > 0 ? 1 : -1, 0);
+  else tryMove(0, dy > 0 ? 1 : -1);
+});
+</script>
+</body>
+</html>
